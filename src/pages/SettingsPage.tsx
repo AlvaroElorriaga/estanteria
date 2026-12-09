@@ -78,8 +78,8 @@ export function SettingsPage() {
       <section className="card stack">
         <b>Portadas</b>
         <span className="small muted">{enrich.running ? `Buscando… ${enrich.done} de ${enrich.total}` : missing ? `${missing} sin portada.` : 'Todo tiene portada.'}</span>
-        {missing > 0 && !enrich.running && <button className="btn ghost" onClick={startEnrich}><Icon name="refresh" size={18} /> Buscar las que faltan</button>}
-        <span className="tiny faint">Si alguna sale mal, cámbiala en su ficha › Editar.</span>
+        {missing > 0 && !enrich.running && <button className="btn ghost" onClick={() => startEnrich(true)}><Icon name="refresh" size={18} /> Volver a buscar las que faltan</button>}
+        <span className="tiny faint">Si alguna sigue sin salir o es la equivocada, en su ficha pulsa «Cambiar portada» y elige otra.</span>
       </section>
 
       <section className="card stack">

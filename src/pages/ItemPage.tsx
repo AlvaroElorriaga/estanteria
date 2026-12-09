@@ -4,6 +4,7 @@ import { useStore } from '../store/Store';
 import { Icon } from '../components/Icon';
 import { BackHeader, Cover, Sheet, StarInput, StarsView, fmtDate, KIND_COLOR } from '../components/ui';
 import { EntrySheet } from '../components/EntrySheet';
+import { CoverPicker } from '../components/CoverPicker';
 import { fmtRating } from '../lib/ids';
 import { genreLabel } from '../lib/sort';
 import { KIND_LABEL, STATUS_LABEL, type Item, type LogEntry, type Status } from '../types';
@@ -16,6 +17,7 @@ export function ItemPage() {
   const [entry, setEntry] = useState<LogEntry | null | undefined>(undefined); // undefined = cerrada, null = nueva
   const [edit, setEdit] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [pickCover, setPickCover] = useState(false);
   if (!item) return <div className="page"><BackHeader /><div className="empty">No encuentro esto. Puede que lo hayas borrado.</div></div>;
 
   const save = (patch: Partial<Item>) => saveItem({ ...item, ...patch, updatedAt: new Date().toISOString() });
@@ -65,7 +67,10 @@ export function ItemPage() {
         <button className="iconbtn" aria-label="Editar datos" onClick={() => setEdit(true)}><Icon name="edit" size={18} /></button>
       </>} />
       <div className="row" style={{ alignItems: 'flex-start', gap: 16 }}>
-        <div style={{ width: 112, flex: 'none' }}><Cover item={item} /></div>
+        <div className="stack" style={{ width: 112, flex: 'none', gap: 6 }}>
+          <button className="tile" onClick={() => setPickCover(true)} aria-label="Cambiar portada"><Cover item={item} /></button>
+          <button className="btn small ghost" style={{ height: 32, fontSize: 12, padding: 0 }} onClick={() => setPickCover(true)}>Cambiar portada</button>
+        </div>
         <div className="stack" style={{ gap: 6, minWidth: 0 }}>
           <span className="tiny" style={{ color: KIND_COLOR[item.kind], fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em' }}>{KIND_LABEL[item.kind].one}</span>
           <h1 style={{ fontSize: 24 }}>{item.title}</h1>
@@ -149,6 +154,7 @@ export function ItemPage() {
 
       <EntrySheet open={entry !== undefined} onClose={() => setEntry(undefined)} item={item} entry={entry}
         onSave={saveEntry} onDelete={entry ? () => delEntry(entry.id) : undefined} />
+      <CoverPicker open={pickCover} onClose={() => setPickCover(false)} item={item} onPick={(cover) => save({ cover, coverMissing: undefined })} />
       <EditSheet open={edit} onClose={() => setEdit(false)} item={item} onSave={save} />
       <Sheet open={confirmDel} onClose={() => setConfirmDel(false)} title="¿Quitar de la estantería?">
         <p className="muted" style={{ margin: 0 }}>Se borra «{item.title}» con todo su diario. No se puede deshacer.</p>

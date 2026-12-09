@@ -99,21 +99,61 @@ function gToHit(g: GVol): Hit {
 
 export const olCover = (isbn: string) => `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
 
-export async function searchBooks(q: string): Promise<Hit[]> {
+async function googleBooks(q: string): Promise<Hit[]> {
   const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&q=' + encodeURIComponent(q));
-  if (r.ok) {
-    const j = (await r.json()) as { items?: GVol[] };
-    if (j.items?.length) return j.items.map(gToHit);
-  }
-  // reserva: Open Library
-  const o = await fetch('https://openlibrary.org/search.json?limit=20&fields=title,author_name,first_publish_year,number_of_pages_median,isbn,cover_i&q=' + encodeURIComponent(q));
+  if (!r.ok) throw new Error('Google Books ' + r.status);
+  const j = (await r.json()) as { items?: GVol[] };
+  return (j.items ?? []).map(gToHit);
+}
+
+type OLDoc = { title: string; author_name?: string[]; first_publish_year?: number; number_of_pages_median?: number; isbn?: string[]; cover_i?: number; subject?: string[] };
+async function openLibrary(params: Record<string, string>): Promise<Hit[]> {
+  const u = new URL('https://openlibrary.org/search.json');
+  u.searchParams.set('limit', '12');
+  u.searchParams.set('fields', 'title,author_name,first_publish_year,number_of_pages_median,isbn,cover_i');
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  const o = await fetch(u);
   if (!o.ok) return [];
-  const oj = (await o.json()) as { docs: { title: string; author_name?: string[]; first_publish_year?: number; number_of_pages_median?: number; isbn?: string[]; cover_i?: number }[] };
+  const oj = (await o.json()) as { docs: OLDoc[] };
   return oj.docs.map((d) => ({
     kind: 'book' as const, title: d.title, creator: d.author_name?.join(', '), year: d.first_publish_year,
     pages: d.number_of_pages_median, isbn: d.isbn?.find((i) => i.length === 13) ?? d.isbn?.[0],
     cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : undefined,
   }));
+}
+
+export async function searchBooks(q: string): Promise<Hit[]> {
+  try {
+    const g = await googleBooks(q);
+    if (g.length) return g;
+  } catch { /* límite de Google: probamos Open Library */ }
+  return openLibrary({ q: q.replace(/\b(isbn|intitle|inauthor):/g, ' ') }).catch(() => []);
+}
+
+/** Comprueba que una portada carga de verdad (y no es un hueco de 1 px). */
+export function probeImage(src: string, timeout = 8000): Promise<boolean> {
+  return new Promise((res) => {
+    const i = new Image();
+    const t = setTimeout(() => res(false), timeout);
+    i.onload = () => { clearTimeout(t); res(i.naturalWidth > 20 && i.naturalHeight > 20); };
+    i.onerror = () => { clearTimeout(t); res(false); };
+    i.src = src;
+  });
+}
+
+const surname = (a?: string) => (a ?? '').split(',')[0].trim().split(' ').pop() ?? '';
+
+/** Todas las portadas posibles de un libro, de la más fiable a la menos. */
+export async function bookCoverCandidates(it: Pick<Item, 'title' | 'creator' | 'isbn'>): Promise<{ hits: Hit[]; urls: string[] }> {
+  const hits: Hit[] = [];
+  const add = (h: Hit[]) => hits.push(...h);
+  const cleanTitle = it.title.replace(/\s*[(:].*$/, '').trim(); // «Dune (Dune, #1)» → «Dune»
+  if (it.isbn) add(await googleBooks('isbn:' + it.isbn).catch(() => []));
+  add(await googleBooks(`intitle:${cleanTitle}${it.creator ? ' inauthor:' + surname(it.creator) : ''}`).catch(() => []));
+  add(await openLibrary({ title: cleanTitle, ...(it.creator ? { author: surname(it.creator) } : {}) }).catch(() => []));
+  const urls = [...hits.map((h) => h.cover).filter(Boolean) as string[]];
+  if (it.isbn) urls.push(olCover(it.isbn));
+  return { hits, urls: [...new Set(urls)] };
 }
 
 /** Para el escáner: un ISBN → el libro. */
@@ -126,12 +166,12 @@ export async function bookByIsbn(isbn: string): Promise<Hit | null> {
   return { kind: 'book', title: j.title, pages: j.number_of_pages, year: yearOf(j.publish_date?.match(/\d{4}/)?.[0]), isbn, cover: olCover(isbn) };
 }
 
-/** Portada para un libro importado de Goodreads. */
+/** Portada (comprobada) y datos para un libro importado de Goodreads. */
 export async function enrichBook(it: Item): Promise<Partial<Item>> {
-  const q = it.isbn ? 'isbn:' + it.isbn : `intitle:${it.title} inauthor:${(it.creator ?? '').split(' ').pop()}`;
-  let hits = await searchBooks(q).catch(() => [] as Hit[]);
-  if (!hits.length && it.isbn) hits = await searchBooks(`intitle:${it.title} inauthor:${(it.creator ?? '').split(' ').pop()}`).catch(() => []);
-  const h = hits.find((x) => x.cover) ?? hits[0];
-  const cover = h?.cover ?? (it.isbn ? olCover(it.isbn) : undefined);
-  return { cover, coverMissing: !cover || undefined, pages: it.pages ?? h?.pages, genres: it.genres ?? h?.genres };
+  if (it.cover && (await probeImage(it.cover))) return { coverMissing: undefined };
+  const { hits, urls } = await bookCoverCandidates(it);
+  let cover: string | undefined;
+  for (const u of urls.slice(0, 6)) if (await probeImage(u)) { cover = u; break; }
+  const h = hits[0];
+  return { cover, coverMissing: !cover || undefined, pages: it.pages ?? h?.pages, genres: it.genres ?? hits.find((x) => x.genres?.length)?.genres };
 }

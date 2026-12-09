@@ -25,7 +25,7 @@ interface StoreValue {
   deleteGoal(id: string): Promise<void>;
   saveSettings(s: Partial<Settings>): Promise<void>;
   /** Busca portadas y datos que falten (en segundo plano). */
-  startEnrich(): void;
+  startEnrich(force?: boolean): void;
   toast: string | null;
   showToast(t: string): void;
   logout(): Promise<void>;
@@ -97,10 +97,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const b = backend;
 
-  const startEnrich = () => {
+  const startEnrich = (force = false) => {
     if (enrichRunning.current || !b) return;
     const key = settings.tmdbKey;
-    const todo = itemsRef.current.filter((i) => !i.cover && !i.coverMissing && (i.kind === 'book' || (key && i.kind === 'movie')));
+    // force: también las que no se encontraron y las portadas de libro sin comprobar (Open Library por ISBN)
+    const todo = itemsRef.current.filter((i) => (i.kind === 'book' || (key && i.kind === 'movie')) && (
+      (!i.cover && (!i.coverMissing || force)) || (force && i.kind === 'book' && !!i.cover?.includes('openlibrary.org/b/isbn'))));
     if (!todo.length) return;
     enrichRunning.current = true;
     setEnrich({ total: todo.length, done: 0, running: true });
@@ -124,7 +126,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (done % 10 === 0) { setEnrich({ total: todo.length, done, running: true }); await flush(); }
         }
       };
-      await Promise.all([worker(), worker(), worker(), worker()]);
+      await Promise.all([worker(), worker(), worker()]);
       await flush();
       enrichRunning.current = false;
       setEnrich({ total: todo.length, done, running: false });

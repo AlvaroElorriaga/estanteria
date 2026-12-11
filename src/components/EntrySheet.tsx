@@ -39,20 +39,19 @@ export function EntrySheet({ open, onClose, item, entry, onSave, onDelete }: {
       <StarInput value={e.rating} onChange={(rating) => setE({ ...e, rating })} />
       {e.rating == null && <span className="tiny faint" style={{ textAlign: 'center' }}>Toca o desliza sobre las estrellas. Cada toque en la misma estrella baja un cuarto.</span>}
 
-      <div className="grid2">
-        <label className="field">¿Cuándo lo {verb}?
-          <input className="input" type="date" value={e.date ?? ''} max={today()} onChange={(x) => setE({ ...e, date: x.target.value || undefined })} />
+      <label className="field">¿Cuándo lo {verb}?
+        <input className="input date" type="date" value={e.date ?? ''} max={today()} onChange={(x) => setE({ ...e, date: x.target.value || undefined })} />
+      </label>
+      {item.kind === 'series' ? (
+        <label className="field">Temporada
+          <input className="input" inputMode="numeric" value={e.season ?? ''} onChange={(x) => setE({ ...e, season: parseInt(x.target.value, 10) || undefined })} placeholder="Toda la serie" />
         </label>
-        {item.kind === 'series' ? (
-          <label className="field">Temporada
-            <input className="input" inputMode="numeric" value={e.season ?? ''} onChange={(x) => setE({ ...e, season: parseInt(x.target.value, 10) || undefined })} placeholder="Toda la serie" />
-          </label>
-        ) : (
-          <label className="field">{item.kind === 'book' ? 'Relectura' : 'Revisionado'}
-            <span className="row" style={{ height: 48 }}><input type="checkbox" className="switch" checked={!!e.rewatch} onChange={(x) => setE({ ...e, rewatch: x.target.checked || undefined })} /></span>
-          </label>
-        )}
-      </div>
+      ) : (
+        <label className="between card" style={{ padding: '10px 14px', fontWeight: 600, fontSize: 14 }}>
+          {item.kind === 'book' ? 'Es una relectura' : 'Es un revisionado'}
+          <input type="checkbox" className="switch" checked={!!e.rewatch} onChange={(x) => setE({ ...e, rewatch: x.target.checked || undefined })} />
+        </label>
+      )}
 
       {!more ? (
         <button className="btn ghost small" onClick={() => setMore(true)}>Añadir dónde, con quién o una nota (opcional)</button>

@@ -172,3 +172,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .spine span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-height: 100%; }
 body.sheet-open .tabbar { display: none; }
 .sheet > * { flex-shrink: 0; }
+/* en Safari el selector de fecha tiene un ancho mínimo propio que se salía de su caja */
+input.date { -webkit-appearance: none; appearance: none; min-width: 0; display: block; text-align: left; line-height: 46px; }
+input.date::-webkit-date-and-time-value { text-align: left; }
+.field, .grid2 > * { min-width: 0; }

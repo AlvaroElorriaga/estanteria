@@ -1,12 +1,20 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
 import type { Item, Kind } from '../types';
 import { fmtRating } from '../lib/ids';
 
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+  // mientras está abierta, la barra de abajo se esconde y el fondo no se desplaza
+  useEffect(() => {
+    if (!open) return;
+    document.body.classList.add('sheet-open');
+    return () => document.body.classList.remove('sheet-open');
+  }, [open]);
   if (!open) return null;
-  return (
+  // se pinta fuera del contenido: en el iPhone, la zona con scroll la dejaba por debajo de la barra inferior
+  return createPortal(
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         {title && (
@@ -17,7 +25,8 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
